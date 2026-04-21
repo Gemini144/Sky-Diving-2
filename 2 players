@@ -1,0 +1,169 @@
+# 2 PLAYER SKYDIVING GAME
+# Install pygame first:
+# pip install pygame
+
+import pygame
+import random
+import math
+
+pygame.init()
+
+# Screen setup
+WIDTH, HEIGHT = 1000, 700
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("2 Player Skydiving Battle")
+
+clock = pygame.time.Clock()
+font = pygame.font.SysFont("Arial", 28)
+
+# Colors
+SKY = (135, 206, 250)
+WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
+RED = (220, 20, 60)
+BLUE = (0, 100, 255)
+GREEN = (0, 200, 0)
+YELLOW = (255, 255, 0)
+
+# Players
+p1 = {"x": 250, "y": 120, "speed": 6, "chute": False, "fall": 4, "score": 0}
+p2 = {"x": 750, "y": 120, "speed": 6, "chute": False, "fall": 4, "score": 0}
+
+# Obstacles / Coins
+coins = []
+birds = []
+
+for i in range(15):
+    coins.append([random.randint(50, WIDTH-50), random.randint(200, 2500)])
+
+for i in range(10):
+    birds.append([random.randint(50, WIDTH-50), random.randint(300, 2500)])
+
+distance = 0
+winner = None
+game_over = False
+
+def draw_player(player, color):
+    x, y = player["x"], player["y"]
+
+    pygame.draw.circle(screen, BLACK, (x, y), 15)
+    pygame.draw.line(screen, BLACK, (x, y+15), (x, y+40), 3)
+    pygame.draw.line(screen, BLACK, (x, y+25), (x-10, y+35), 3)
+    pygame.draw.line(screen, BLACK, (x, y+25), (x+10, y+35), 3)
+    pygame.draw.line(screen, BLACK, (x, y+40), (x-10, y+55), 3)
+    pygame.draw.line(screen, BLACK, (x, y+40), (x+10, y+55), 3)
+
+    if player["chute"]:
+        pygame.draw.arc(screen, color, (x-35, y-55, 70, 50), math.pi, 2*math.pi, 4)
+        pygame.draw.line(screen, BLACK, (x-25, y-30), (x, y), 2)
+        pygame.draw.line(screen, BLACK, (x+25, y-30), (x, y), 2)
+
+running = True
+
+while running:
+    clock.tick(60)
+    screen.fill(SKY)
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+        if event.type == pygame.KEYDOWN:
+            # Player 1 parachute
+            if event.key == pygame.K_w:
+                p1["chute"] = True
+                p1["fall"] = 2
+
+            # Player 2 parachute
+            if event.key == pygame.K_UP:
+                p2["chute"] = True
+                p2["fall"] = 2
+
+    keys = pygame.key.get_pressed()
+
+    if not game_over:
+
+        # Player 1 movement (A,D)
+        if keys[pygame.K_a] and p1["x"] > 20:
+            p1["x"] -= p1["speed"]
+        if keys[pygame.K_d] and p1["x"] < WIDTH-20:
+            p1["x"] += p1["speed"]
+
+        # Player 2 movement (LEFT,RIGHT)
+        if keys[pygame.K_LEFT] and p2["x"] > 20:
+            p2["x"] -= p2["speed"]
+        if keys[pygame.K_RIGHT] and p2["x"] < WIDTH-20:
+            p2["x"] += p2["speed"]
+
+        distance += 3
+
+        # Clouds
+        for i in range(6):
+            pygame.draw.ellipse(screen, WHITE, (i*180, (distance//2 + i*90) % HEIGHT, 100, 45))
+
+        # Coins
+        for coin in coins[:]:
+            cy = coin[1] - distance
+            pygame.draw.circle(screen, YELLOW, (coin[0], cy), 10)
+
+            # Player 1 collect
+            if abs(p1["x"] - coin[0]) < 20 and abs(p1["y"] - cy) < 20:
+                p1["score"] += 1
+                coins.remove(coin)
+                continue
+
+            # Player 2 collect
+            if coin in coins and abs(p2["x"] - coin[0]) < 20 and abs(p2["y"] - cy) < 20:
+                p2["score"] += 1
+                coins.remove(coin)
+
+        # Birds
+        for bird in birds:
+            by = bird[1] - distance
+            pygame.draw.rect(screen, BLACK, (bird[0], by, 30, 15))
+
+            if abs(p1["x"] - bird[0]) < 25 and abs(p1["y"] - by) < 20:
+                winner = "PLAYER 2 WINS!"
+                game_over = True
+
+            if abs(p2["x"] - bird[0]) < 25 and abs(p2["y"] - by) < 20:
+                winner = "PLAYER 1 WINS!"
+                game_over = True
+
+        # Landing
+        if distance >= 2500:
+            if not p1["chute"] and p2["chute"]:
+                winner = "PLAYER 2 WINS!"
+            elif not p2["chute"] and p1["chute"]:
+                winner = "PLAYER 1 WINS!"
+            else:
+                if p1["score"] > p2["score"]:
+                    winner = "PLAYER 1 WINS!"
+                elif p2["score"] > p1["score"]:
+                    winner = "PLAYER 2 WINS!"
+                else:
+                    winner = "DRAW!"
+            game_over = True
+
+    draw_player(p1, RED)
+    draw_player(p2, BLUE)
+
+    # HUD
+    t1 = font.render("P1 Coins: " + str(p1["score"]), True, RED)
+    t2 = font.render("P2 Coins: " + str(p2["score"]), True, BLUE)
+    alt = font.render("Altitude: " + str(max(0, 2500-distance)), True, BLACK)
+
+    screen.blit(t1, (20, 20))
+    screen.blit(t2, (780, 20))
+    screen.blit(alt, (400, 20))
+
+    controls = font.render("P1=A,D,W   P2=LEFT,RIGHT,UP", True, BLACK)
+    screen.blit(controls, (280, 60))
+
+    if game_over:
+        msg = font.render(winner, True, GREEN)
+        screen.blit(msg, (380, 320))
+
+    pygame.display.update()
+
+pygame.quit()
